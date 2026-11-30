@@ -355,7 +355,9 @@ __attribute__((section(".RamFunc"), optimize("O2"))) bool hhkb_matrix_scan_raw(m
 
         for (uint8_t row = 0; row < MATRIX_ROWS; row++) {
 #ifdef HHKB_JIS
-            static const uint8_t populated[MATRIX_COLS] = {29, 27, 29, 31, 29, 29, 31, 29, 31, 31, 31, 31, 31, 31, 31};
+            // ikarosu: in SRAM like row_pins (read on every cell by the .RamFunc scanner).
+            static const uint8_t populated[MATRIX_COLS] __attribute__((section(".RamFunc.scan_tables"))) = {
+                29, 27, 29, 31, 29, 29, 31, 29, 31, 31, 31, 31, 31, 31, 31};
             if (!(populated[col] & (1U << row)))
                 continue;
 #endif

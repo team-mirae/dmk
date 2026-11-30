@@ -17,7 +17,12 @@ extern "C" {
 // CFG_TUSB_FSDEV_PMA_SIZE and the driver's own FSDEV_EP_COUNT and are
 // unaffected. The event queue is drained on every USB task wake, at
 // most 2 ms apart on this MCU, so 8 entries replace the default 16.
+#ifdef IKAROSU_USB
+/* ikarosu: our interfaces reach endpoint 6 (Vial OUT 0x06 in the main build), so 7. */
+#define CFG_TUD_ENDPPOINT_MAX 7
+#else
 #define CFG_TUD_ENDPPOINT_MAX 6
+#endif
 #define CFG_TUD_TASK_QUEUE_SZ 8
 #else
 #define CFG_TUD_ENDPPOINT_MAX 8
