@@ -77,8 +77,23 @@ scan_process_pending(scan_pending_t *pending, const rt_scan_cfg_t *scan, bool ca
     rt_key_t *key = &s_rt_keys[pending->col][pending->row];
     matrix_row_t previous = matrix[pending->row];
     matrix_row_t bit = (matrix_row_t)(1U << pending->col);
+#ifdef IKAROSU_USB
+    extern void ikarosu_calib_sample(uint8_t col, uint8_t row, uint16_t val);
+    extern uint16_t ikarosu_threshold(uint8_t col, uint8_t row);
+    uint16_t ik_t = 0;
+#endif
     if (__builtin_expect(pending->raw == UINT16_MAX, 0)) {
         pending->pressed = key->down;
+#ifdef IKAROSU_USB
+    } else if ((ikarosu_calib_sample(pending->col, pending->row, pending->raw), /* the factory rest measurement */
+                ik_t = ikarosu_threshold(pending->col, pending->row)) != 0) {
+        /* ikarosu: stock A2.49's rule with the factory actuation point (ikarosu_calib.c):
+         * pressed above T, released at or below T - 50. T = 0 means dmk decides. */
+        pending->pressed = pending->raw > (key->down ? (uint16_t)(ik_t - 50) : ik_t);
+        key->down = pending->pressed;
+        key->latched = pending->pressed;
+        key->ext = 0;
+#endif
     } else if (__builtin_expect(
                    !cache_all_valid && !hhkb_scan_cache_entry_valid(&s_scan_cache, pending->col, pending->row), 0)) {
         // This cell's thresholds are not rebuilt for the current cfg yet: take
