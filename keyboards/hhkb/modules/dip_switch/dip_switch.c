@@ -253,5 +253,15 @@ bool hhkb_is_power_saving_enabled(void) {
 
 // Override core weak power saving check
 bool keyboard_power_saving_enabled(void) {
+#ifdef IKAROSU_USB_WAKE
+    // ikarosu: never power-save on USB power, so a keypress always wakes a suspended host (SW6 is the
+    // recovery switch, which leaves power saving to the VIA setting, default on). On battery: unchanged.
+#ifdef HHKB_HYBRID
+    extern bool hhkb_hybrid_on_battery(void);
+    if (!hhkb_hybrid_on_battery()) return false;
+#else
+    return false;
+#endif
+#endif
     return hhkb_is_power_saving_enabled();
 }
