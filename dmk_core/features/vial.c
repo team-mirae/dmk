@@ -841,7 +841,16 @@ __attribute__((weak)) bool via_custom_value_command_kb(uint8_t const *request, u
     return false;
 }
 
+#ifdef IKAROSU_PRESENCE
+/* ikarosu: Vial unlock is the presence chord; writes need it, the switch-matrix query is refused
+ * (recovery/keyboard/modules/pfu/ikarosu_vial.c). */
+extern bool ikarosu_vial_gate(uint8_t const *request, uint8_t *response);
+#endif
+
 void vial_process_packet(uint8_t const *request, uint8_t *response) {
+#ifdef IKAROSU_PRESENCE
+    if (ikarosu_vial_gate(request, response)) return;
+#endif
     // Fill response with request values as a default/fallback
     memcpy(response, request, 32);
 
