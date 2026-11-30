@@ -41,7 +41,32 @@ _Static_assert(DYNAMIC_KEYMAP_MAX_LAYERS == 4 && (NUM_KEYS == 60 || NUM_KEYS == 
                "HHKB EEPROM layout requires four layers and a supported matrix");
 _Static_assert(2 * SLOT_WORDS * 4 <= 0xa00, "keymap slots overlap factory sensor data");
 
+#ifndef IKAROSU_TRIM
 static uint32_t snapshot[PAYLOAD_WORDS];
+#else
+/* ikarosu: no RAM snapshot (1248 B). Payload words are read from the live keymap, combos and macros while
+ * they're written; before the commit word the payload in EEPROM is hashed again, and if Vial changed anything
+ * meanwhile the slot stays uncommitted and the save starts over. The EEPROM format is unchanged. */
+static uint32_t payload_word(unsigned i) {
+    if (i < KEYMAP_WORDS)
+        return (&dynamic_keymap[0][0])[i];
+    uint32_t w = 0;
+    const uint8_t *src;
+    size_t n, off;
+    if (i < KEYMAP_WORDS + COMBO_WORDS) {
+        src = (const uint8_t *)vial_storage.data.combos;
+        n = sizeof(vial_storage.data.combos);
+        off = (size_t)(i - KEYMAP_WORDS) * 4U;
+    } else {
+        src = vial_storage.data.macro_buffer;
+        n = sizeof(vial_storage.data.macro_buffer);
+        off = (size_t)(i - KEYMAP_WORDS - COMBO_WORDS) * 4U;
+    }
+    for (unsigned k = 0; k < 4 && off + k < n; k++)
+        w |= (uint32_t)src[off + k] << (8U * k);
+    return w;
+}
+#endif
 static uint32_t generation, checksum;
 static int active_slot = -1, target_slot = -1;
 static unsigned stage;
@@ -211,15 +236,21 @@ void vial_keyboard_keymap_poll(void) {
                 return;
             candidate = 1;
         }
+#ifndef IKAROSU_TRIM
         memset(snapshot, 0, sizeof(snapshot));
         memcpy(&snapshot[0], dynamic_keymap, sizeof(dynamic_keymap));
         memcpy(&snapshot[KEYMAP_WORDS], vial_storage.data.combos, sizeof(vial_storage.data.combos));
         memcpy(&snapshot[KEYMAP_WORDS + COMBO_WORDS], vial_storage.data.macro_buffer,
                sizeof(vial_storage.data.macro_buffer));
+#endif
         generation++;
         checksum = hash_word(2166136261U, generation);
         for (unsigned i = 0; i < PAYLOAD_WORDS; i++)
+#ifndef IKAROSU_TRIM
             checksum = hash_word(checksum, snapshot[i]);
+#else
+            checksum = hash_word(checksum, payload_word(i));
+#endif
         target_slot = candidate;
         stage = 0;
     }
@@ -240,8 +271,19 @@ void vial_keyboard_keymap_poll(void) {
         value = checksum;
     } else if (stage < 4 + PAYLOAD_WORDS) {
         offset = stage;
+#ifndef IKAROSU_TRIM
         value = snapshot[stage - 4];
+#else
+        value = payload_word(stage - 4);
+#endif
     } else {
+#ifdef IKAROSU_TRIM
+        if (slot_hash(dst) != checksum) { /* changed while saving: leave it uncommitted, save again */
+            target_slot = -1;
+            pending = true;
+            return;
+        }
+#endif
         offset = 3;
         value = SLOT_COMMIT;
     }
