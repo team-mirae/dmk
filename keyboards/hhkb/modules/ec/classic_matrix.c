@@ -328,6 +328,10 @@ __attribute__((section(".RamFunc"), optimize("O2"))) bool hhkb_matrix_scan_raw(m
         scan_cfg.press_pm = max_travel;
     if (scan_cfg.release_pm > max_travel)
         scan_cfg.release_pm = max_travel;
+#ifdef IKAROSU_TRIM
+    const bool debug_topre = false; /* ikarosu: nothing reads the debug feed (no console); a flag left in EEPROM
+                                     * would only cost scan time */
+#else
     static TickType_t last_debug_sample;
     bool debug_topre = hhkb_get_debug_flag(DEBUG_FLAG_TOPRE);
     if (debug_topre) {
@@ -336,6 +340,7 @@ __attribute__((section(".RamFunc"), optimize("O2"))) bool hhkb_matrix_scan_raw(m
         if (debug_topre)
             last_debug_sample = now;
     }
+#endif
     rt_scan_cfg_t prepared;
     rt_prepare_scan(&prepared, &scan_cfg, curve);
     hhkb_scan_cache_prepare(&s_scan_cache, s_rt_keys, &prepared, rt_range_revision, ec_curve_revision);

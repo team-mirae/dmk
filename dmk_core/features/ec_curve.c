@@ -7,7 +7,9 @@ uint8_t ec_curve_settings[EC_CURVE_FIELDS] = {0, 15, 50, 80, 40, 10};
 const uint16_t *ec_curve_lut;
 uint32_t ec_curve_revision;
 const char *ec_curve_status = "Disabled";
+#ifndef IKAROSU_TRIM
 static uint16_t s_curve[126];
+#endif
 
 static void disable_curve(const char *status) {
     taskENTER_CRITICAL();
@@ -52,6 +54,7 @@ bool ec_curve_set(uint8_t id, uint8_t value) {
     return true;
 }
 
+#ifndef IKAROSU_TRIM
 /* Q20 is used only while constructing the table. All products fit int64_t:
  * x<=1000, y<=1125 and point spacing>=20. No math runs in the scan path. */
 #define CURVE_Q 20
@@ -82,8 +85,15 @@ static int64_t edge(int32_t h0, int32_t h1, int64_t d0, int64_t d1) {
     int64_t slope = sdiv((2 * h0 + h1) * d0 - h0 * d1, h0 + h1);
     return slope > 0 ? slope : 0;
 }
+#endif
+
 
 void ec_curve_rebuild(void) {
+#ifdef IKAROSU_TRIM
+    /* ikarosu: no actuation curve. Nothing in ikarosu can switch it on (no VIA controls). The settings bytes
+     * still load and save unchanged (docs/optimization.md). */
+    disable_curve("Disabled");
+#else
     static uint8_t applied[EC_CURVE_FIELDS];
     if (memcmp(applied, ec_curve_settings, sizeof(applied)) == 0)
         return;
@@ -144,4 +154,5 @@ void ec_curve_rebuild(void) {
     ++ec_curve_revision;
     taskEXIT_CRITICAL();
     ec_curve_status = "Active";
+#endif
 }

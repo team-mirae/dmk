@@ -30,3 +30,9 @@ endif()
 if(NOT _hhkb_pfu_channel AND NOT "${DEFINE}" MATCHES "HHKB_TIDE=1")
     target_compile_definitions(${TARGET_NAME} PRIVATE HHKB_USB_REPORT_DIAGNOSTICS=1)
 endif()
+# ikarosu: the build uses LTO (scripts/build.sh); files with RAM-resident (.RamFunc) code stay out of it, so LTO
+# can't inline flash helpers into them or move what they call into flash. The scan files also use long calls, so
+# their calls into flash need no veneers. scripts/build.sh checks that RAM code calls nothing in flash.
+set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/classic_matrix.c" "${CMAKE_CURRENT_LIST_DIR}/rapid_trigger.c"
+    PROPERTIES COMPILE_OPTIONS "-fno-lto;-mlong-calls")
+set_source_files_properties("${DMK_ROOT}/dmk_core/drivers/gpio.c" PROPERTIES COMPILE_OPTIONS "-fno-lto")
