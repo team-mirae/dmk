@@ -117,24 +117,45 @@ void usb_set_suppressed_modifiers(uint8_t mask) {
 }
 #endif
 
+/* ikarosu: the NKRO bitmap tracks every key, also beyond the 6 boot-report slots. */
+static bool nkro_set(uint8_t keycode, bool on) {
+    if (keycode >= 0xE0)
+        return false;
+    uint8_t *b = &current_report.Nkro[keycode >> 3];
+    uint8_t m = (uint8_t)(1U << (keycode & 7));
+    bool was = (*b & m) != 0;
+    if (on)
+        *b |= m;
+    else
+        *b &= (uint8_t)~m;
+    return was != on;
+}
+
+/* ikarosu: the 6 slots behave like stock A2.49: kept in press order, and a 7th key evicts the oldest
+ * (newest key wins) instead of being ignored. An evicted key that is still held is not reported again.
+ * Slot ownership counts move with their slots. */
 static bool add_key_to_report(uint8_t keycode) {
-    int empty_idx = -1;
+    bool nkro_changed = nkro_set(keycode, true);
+    int n = 0;
     for (int i = 0; i < KEY_REPORT_SIZE; i++) {
         if (current_report.Keycodes[i] == keycode) {
             if (s_key_refs[i] != UINT8_MAX)
                 ++s_key_refs[i];
-            return false;
+            return nkro_changed;
         }
-        if (empty_idx < 0 && current_report.Keycodes[i] == 0) {
-            empty_idx = i;
+        if (current_report.Keycodes[i] != 0)
+            n++;
+    }
+    if (n == KEY_REPORT_SIZE) { /* full: drop the oldest (slot 0) */
+        for (int i = 1; i < KEY_REPORT_SIZE; i++) {
+            current_report.Keycodes[i - 1] = current_report.Keycodes[i];
+            s_key_refs[i - 1] = s_key_refs[i];
         }
+        n = KEY_REPORT_SIZE - 1;
     }
-    if (empty_idx >= 0) {
-        current_report.Keycodes[empty_idx] = keycode;
-        s_key_refs[empty_idx] = 1;
-        return true;
-    }
-    return false;
+    current_report.Keycodes[n] = keycode;
+    s_key_refs[n] = 1;
+    return true;
 }
 
 static bool del_key_from_report(uint8_t keycode) {
@@ -144,12 +165,17 @@ static bool del_key_from_report(uint8_t keycode) {
                 --s_key_refs[i];
                 return false;
             }
-            s_key_refs[i] = 0;
-            current_report.Keycodes[i] = 0;
+            for (int j = i + 1; j < KEY_REPORT_SIZE; j++) { /* close the gap to keep press order */
+                current_report.Keycodes[j - 1] = current_report.Keycodes[j];
+                s_key_refs[j - 1] = s_key_refs[j];
+            }
+            current_report.Keycodes[KEY_REPORT_SIZE - 1] = 0;
+            s_key_refs[KEY_REPORT_SIZE - 1] = 0;
+            nkro_set(keycode, false);
             return true;
         }
     }
-    return false;
+    return nkro_set(keycode, false);
 }
 
 /**
@@ -172,6 +198,8 @@ void usb_init(void) {
         current_report.Keycodes[i] = 0;
         s_key_refs[i] = 0;
     }
+    for (unsigned i = 0; i < sizeof(current_report.Nkro); i++)
+        current_report.Nkro[i] = 0;
 }
 
 /**

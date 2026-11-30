@@ -22,6 +22,7 @@ typedef struct {
     uint8_t Modifier;    /* Modifier keys bitmask */
     uint8_t Reserved;    /* Reserved byte, must be 0 */
     uint8_t Keycodes[6]; /* Up to 6 concurrent keycodes */
+    uint8_t Nkro[29];    /* ikarosu: every pressed usage 0x00-0xE7, bit n = usage n (modifiers excluded) */
 } USB_HID_KeyboardReport_TypeDef;
 #pragma pack(pop)
 
