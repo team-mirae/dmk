@@ -1084,7 +1084,13 @@ bool hhkb_bt_set_deep_minutes(uint8_t minutes) {
     return false;
 }
 uint8_t hhkb_bt_sleep_minutes(void) {
+#ifdef IKAROSU_NO_SLEEP
+    // ikarosu: never sleep by itself (inactivity, or a Bluetooth link down for a minute): a sleeping
+    // keyboard on USB looked dead until replugged. The power button and a critical battery still do.
+    return 0;
+#else
     return s_bt_sleep_minutes;
+#endif
 }
 uint8_t hhkb_bt_sleep_hz(void) {
     return s_bt_sleep_hz;
