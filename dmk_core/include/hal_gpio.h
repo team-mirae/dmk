@@ -150,8 +150,7 @@ static inline hal_gpio_snapshot_t hal_gpio_snapshot(void) {
 
 #elif defined(MCU_stm32l072) || defined(MCU_stm32f072)
 #if defined(MCU_stm32l072)
-#include "stm32l0xx.h"
-#include "stm32l0xx_ll_gpio.h"
+#include "stm32l0xx.h" /* ikarosu: no ST LL header; nothing here uses it */
 #else
 #include "stm32f0xx.h"
 #include "stm32f0xx_ll_gpio.h"

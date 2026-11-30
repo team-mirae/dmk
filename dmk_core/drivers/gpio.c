@@ -343,10 +343,43 @@ void platform_bootloader_jump(void) {
 #elif defined(MCU_stm32l072) || defined(MCU_stm32f072)
 #if defined(MCU_stm32l072)
 #include "stm32l0xx.h"
-#include "stm32l0xx_ll_gpio.h"
+/* ikarosu: no ST LL on the L072. Each pin has a 2-bit field in MODER, OSPEEDR and PUPDR and one bit in OTYPER
+ * (RM0376 9.4). For a one-bit pin mask m, m * m is m moved to the low bit of the pin's 2-bit field. */
+static inline __attribute__((always_inline)) void gpio_field2(volatile uint32_t *reg, uint32_t pin_mask, uint32_t value) {
+    uint32_t low = pin_mask * pin_mask;
+    *reg = (*reg & ~(low * 3U)) | (low * value);
+}
+static inline void gpio_set_input(GPIO_TypeDef *port, uint32_t pin_mask) {
+    gpio_field2(&port->MODER, pin_mask, 0U); /* input */
+}
+static inline void gpio_set_output_pushpull_fast(GPIO_TypeDef *port, uint32_t pin_mask) {
+    gpio_field2(&port->MODER, pin_mask, 1U);   /* general-purpose output */
+    port->OTYPER &= ~pin_mask;                 /* push-pull */
+    gpio_field2(&port->OSPEEDR, pin_mask, 2U); /* high speed */
+}
+static inline void gpio_set_pull(GPIO_TypeDef *port, uint32_t pin_mask, uint32_t pull) {
+    gpio_field2(&port->PUPDR, pin_mask, pull); /* 0 none, 1 up, 2 down */
+}
+#define GPIO_PULL_NONE 0U
+#define GPIO_PULL_UP_ 1U
+#define GPIO_PULL_DOWN_ 2U
 #else
 #include "stm32f0xx.h"
 #include "stm32f0xx_ll_gpio.h"
+static inline void gpio_set_input(GPIO_TypeDef *port, uint32_t pin_mask) {
+    LL_GPIO_SetPinMode(port, pin_mask, LL_GPIO_MODE_INPUT);
+}
+static inline void gpio_set_output_pushpull_fast(GPIO_TypeDef *port, uint32_t pin_mask) {
+    LL_GPIO_SetPinMode(port, pin_mask, LL_GPIO_MODE_OUTPUT);
+    LL_GPIO_SetPinOutputType(port, pin_mask, LL_GPIO_OUTPUT_PUSHPULL);
+    LL_GPIO_SetPinSpeed(port, pin_mask, LL_GPIO_SPEED_FREQ_HIGH);
+}
+static inline void gpio_set_pull(GPIO_TypeDef *port, uint32_t pin_mask, uint32_t pull) {
+    LL_GPIO_SetPinPull(port, pin_mask, pull);
+}
+#define GPIO_PULL_NONE LL_GPIO_PULL_NO
+#define GPIO_PULL_UP_ LL_GPIO_PULL_UP
+#define GPIO_PULL_DOWN_ LL_GPIO_PULL_DOWN
 #endif
 
 static inline GPIO_TypeDef *stm32_get_port(pin_t pin) {
@@ -385,8 +418,8 @@ void hal_gpio_init(pin_t pin) {
         return;
     GPIO_TypeDef *port = stm32_get_port(pin);
     uint32_t ll_pin = stm32_get_ll_pin(pin);
-    LL_GPIO_SetPinMode(port, ll_pin, LL_GPIO_MODE_INPUT);
-    LL_GPIO_SetPinPull(port, ll_pin, LL_GPIO_PULL_NO);
+    gpio_set_input(port, ll_pin);
+    gpio_set_pull(port, ll_pin, GPIO_PULL_NONE);
 }
 
 void hal_gpio_set_dir(pin_t pin, bool is_output) {
@@ -395,24 +428,22 @@ void hal_gpio_set_dir(pin_t pin, bool is_output) {
     GPIO_TypeDef *port = stm32_get_port(pin);
     uint32_t ll_pin = stm32_get_ll_pin(pin);
     if (is_output) {
-        LL_GPIO_SetPinMode(port, ll_pin, LL_GPIO_MODE_OUTPUT);
-        LL_GPIO_SetPinOutputType(port, ll_pin, LL_GPIO_OUTPUT_PUSHPULL);
-        LL_GPIO_SetPinSpeed(port, ll_pin, LL_GPIO_SPEED_FREQ_HIGH);
+        gpio_set_output_pushpull_fast(port, ll_pin);
     } else {
-        LL_GPIO_SetPinMode(port, ll_pin, LL_GPIO_MODE_INPUT);
+        gpio_set_input(port, ll_pin);
     }
 }
 
 void hal_gpio_pull_down(pin_t pin) {
     if (pin == 0xFF)
         return;
-    LL_GPIO_SetPinPull(stm32_get_port(pin), stm32_get_ll_pin(pin), LL_GPIO_PULL_DOWN);
+    gpio_set_pull(stm32_get_port(pin), stm32_get_ll_pin(pin), GPIO_PULL_DOWN_);
 }
 
 void hal_gpio_pull_up(pin_t pin) {
     if (pin == 0xFF)
         return;
-    LL_GPIO_SetPinPull(stm32_get_port(pin), stm32_get_ll_pin(pin), LL_GPIO_PULL_UP);
+    gpio_set_pull(stm32_get_port(pin), stm32_get_ll_pin(pin), GPIO_PULL_UP_);
 }
 
 void hal_sleep_us(uint32_t us) {

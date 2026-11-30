@@ -33,7 +33,6 @@ add_compile_options(
 
 add_compile_definitions(
     STM32L072xx
-    USE_FULL_LL_DRIVER
     HSE_VALUE=8000000
     HSI_VALUE=16000000
     CFG_TUSB_MCU=OPT_MCU_STM32L0
@@ -61,7 +60,6 @@ set(PLATFORM_INC
     "${DMK_ROOT}/platforms/stm32_common/include"
     "${DEP_DIR}/cmsis_core/Include"
     "${DEP_DIR}/cmsis_device_l0/Include"
-    "${DEP_DIR}/stm32l0xx_hal_driver/Inc"
     "${DMK_ROOT}/lib/freertos/include"
     "${DMK_ROOT}/platforms/stm32_common/freertos_port"
     "${TINYUSB_DIR}/src"
@@ -75,12 +73,6 @@ set(PLATFORM_SRC
     "${PLATFORM_DIR}/syscalls.c"
     "${DEP_DIR}/cmsis_device_l0/Source/Templates/gcc/startup_stm32l072xx.s"
     "${DEP_DIR}/cmsis_device_l0/Source/Templates/system_stm32l0xx.c"
-    # STM32L0 Low-Layer Drivers
-    "${DEP_DIR}/stm32l0xx_hal_driver/Src/stm32l0xx_ll_rcc.c"
-    "${DEP_DIR}/stm32l0xx_hal_driver/Src/stm32l0xx_ll_gpio.c"
-    "${DEP_DIR}/stm32l0xx_hal_driver/Src/stm32l0xx_ll_adc.c"
-    "${DEP_DIR}/stm32l0xx_hal_driver/Src/stm32l0xx_ll_pwr.c"
-    "${DEP_DIR}/stm32l0xx_hal_driver/Src/stm32l0xx_ll_utils.c"
     # TinyUSB stack
     "${DMK_ROOT}/dmk_core/drivers/app_usb_tinyusb.c"
     "${DMK_ROOT}/dmk_core/drivers/usb_descriptors.c"

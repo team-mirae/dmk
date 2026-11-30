@@ -6,7 +6,6 @@
 #include "ec_settings.h"
 #include "pin_defs.h"
 #include "stm32l0xx.h"
-#include "stm32l0xx_ll_gpio.h"
 #include <stdbool.h>
 
 /**

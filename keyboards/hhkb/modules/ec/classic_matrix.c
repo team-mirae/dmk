@@ -10,7 +10,6 @@
 #endif
 #include "FreeRTOS.h"
 #include "stm32l0xx.h"
-#include "stm32l0xx_ll_adc.h"
 #include "task.h"
 
 #if defined(HHKB_SCAN_PHASE_PROFILE) && HHKB_SCAN_PHASE_PROFILE
@@ -192,7 +191,7 @@ void hhkb_matrix_hardware_init(void) {
         ;
 
     ADC1->CFGR1 = 0;
-    ADC1->CFGR2 = LL_ADC_CLOCK_SYNC_PCLK_DIV2;
+    ADC1->CFGR2 = ADC_CFGR2_CKMODE_0; // synchronous clock, PCLK / 2
     ADC1->CHSELR = ADC_CHSELR_CHSEL1;
     ADC1->SMPR = 0; // 1.5 ADC clock cycles
 
@@ -223,7 +222,7 @@ __attribute__((noinline)) static void scan_adc_prepare(void) {
         while (ADC1->CR & ADC_CR_ADEN)
             ;
         if (oversampling)
-            ADC1->CFGR2 |= ADC_CFGR2_OVSE | LL_ADC_OVS_RATIO_4 | LL_ADC_OVS_SHIFT_RIGHT_2;
+            ADC1->CFGR2 |= ADC_CFGR2_OVSE | ADC_CFGR2_OVSR_0 | ADC_CFGR2_OVSS_1; // 4x oversampling, shift right 2
         else
             ADC1->CFGR2 &= ~ADC_CFGR2_OVSE;
         if (!(ADC1->CFGR1 & ADC_CFGR1_AUTOFF)) {
