@@ -416,7 +416,7 @@ static void vial_storage_init_default(void) {
             dynamic_keymap[l][k] = keymap[l][k];
         }
     }
-#if !defined(HHKB_COMPACT_STORAGE) || (defined(ENCODER_PINS_A) && defined(ENCODER_PINS_B))
+#if !(defined(HHKB_COMPACT_STORAGE) || defined(IKAROSU_TRIM)) || (defined(ENCODER_PINS_A) && defined(ENCODER_PINS_B))
     for (size_t l = 0; l < DYNAMIC_KEYMAP_MAX_LAYERS; l++) {
         for (size_t e = 0; e < 4; e++) {
             for (size_t d = 0; d < 2; d++) {
