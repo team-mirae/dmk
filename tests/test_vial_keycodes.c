@@ -34,6 +34,14 @@ uint32_t from_via_keycode(uint16_t via_key);
 void vial_process_packet(uint8_t const *request, uint8_t *response);
 
 int main(void) {
+    assert(from_via_keycode(0x7e00)==K_NULL && to_via_keycode(0x7e01)==0);
+    for(unsigned i=0;i<16;++i){
+        assert(from_via_keycode(0x5200|i)==TO(i));assert(to_via_keycode(TO(i))==(0x5200|i));
+        assert(from_via_keycode(0x5240|i)==DF(i));assert(to_via_keycode(DF(i))==(0x5240|i));
+    }
+    assert(from_via_keycode(0x5210)==K_NULL && from_via_keycode(0x525f)==K_NULL);
+    assert(from_via_keycode(0x52c0)==K_NULL && to_via_keycode(DF(16))==0);
+
     assert(to_via_keycode(MK(MOD_LCTRL|MOD_RSHIFT,K_A))==0);
     assert(to_via_keycode(HT(MK(MOD_LCTRL|MOD_RSHIFT,K_NULL),K_A))==0);
     assert(to_via_keycode(OS_MOD(MOD_LCTRL|MOD_RSHIFT))==0);
@@ -121,6 +129,13 @@ int main(void) {
 
     assert(from_via_keycode(0x00BE) == K_BRID);
     assert(to_via_keycode(K_BRID) == 0x00BE);
+
+    // Full consumer block roundtrip: 0x00A8..0x00BE share one table.
+    for (uint16_t v = 0x00A8; v <= 0x00BE; v++) {
+        uint32_t k = from_via_keycode(v);
+        assert((k & 0xFF000000u) == DMK_CONSUMER);
+        assert(to_via_keycode(k) == v);
+    }
 
     // 2. System keys roundtrip
     assert(from_via_keycode(0x00A5) == K_PWR);

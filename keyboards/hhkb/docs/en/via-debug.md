@@ -71,7 +71,7 @@ Vial uses `vial.json` and supports runtime keymap editing. It does not support c
 
 ## Select a system
 
-With the updated firmware and `via.json`, assign **System 1** or **System 2** in the VIA keycode picker. Through **Any**, use `0x7E00` for System 1 and `0x7E01` for System 2. System 1 uses layers 0 and 1, and System 2 uses layers 2 and 3. Place each selector where it can be reached from the other system.
+Assign **DF(0)** or **DF(2)** from VIA/Vial Layers (Any: `0x5240` / `0x5242`). DF selects a session-only default layer; held MO/HT/One-Shot layers and toggled overlays retain priority. TO selects one overlay and clears other latched overlays, preserving held owners. Transparent keys fall back to DF. Both support layers 0–15; unsupported 16–31 and TT are rejected. System 1/2 actions are removed; replace old assignments. The former System 2 LED mode now indicates DF(2). Selections are not saved across restart. Bluetooth custom keycode IDs retain their positions through two unused reserved slots. Adapted from the TO/DF proposal by [bf39l, PR #26](https://github.com/aroum/dmk/pull/26) under the repository MIT license; TT was not imported.
 
 ## HHKB Settings Menu Reference
 
@@ -152,7 +152,7 @@ Outside an explicit calibration session, baseline and peak remain fixed: runtime
   - `1`: Debug heartbeat (1 Hz blink)
   - `2`: Caps Lock indicator
   - `3`: Fn layer activity indicator
-  - `4`: System 2 profile indicator
+  - `4`: DF(2) indicator
 - **Orange LED (PA9):** Identical 5 modes for the orange LED.
 
 ### 5. Power
@@ -164,7 +164,7 @@ Outside an explicit calibration session, baseline and peak remain fixed: runtime
 ### 6. Debug
 
 - **Firmware Version:** Displays the compiled DMK firmware version. Release 2026.11.22 reports `2026.11.22` here; HFB versions such as A4.50 are separate.
-- **EC Matrix Diagnostics:** Streams real-time `[EC]` capacitance readings to the HID Console.
+- **Analog Matrix Diagnostics:** Streams real-time `[ANALOG]` capacitance readings to the HID Console.
 - **VIA Telemetry Diagnostics:** Diagnostic logging of incoming/outgoing VIA v3 packets.
 - **Polling Rate Diagnostics:** Telemetry for matrix scan and USB report frequency.
 - **Calibration Diagnostics:** Live tracking of sensor baseline values and capacitance drift.
@@ -207,10 +207,10 @@ The **HHKB Settings** → **Debug** submenu provides granular toggles for diagno
 
 ### 2. Logging Channels and Output Formats
 
-- **EC Matrix Diagnostics:** Real-time stream of capacitive sensor samples `[EC]`.
+- **Analog Matrix Diagnostics:** Real-time stream of capacitive sensor samples `[ANALOG]`.
   - **Message Format:**
     ```text
-    [EC] R<row> C<col> : raw=<raw> base=<base> peak=<peak> travel=<norm/10>% <DN|UP>
+    [ANALOG] R<row> C<col> : raw=<raw> base=<base> peak=<peak> travel=<norm/10>% <DN|UP>
     ```
   - **Field Explanations:**
     - `R<row> C<col>` — Matrix coordinates of the switch row and column.
@@ -236,6 +236,8 @@ The **HHKB Settings** → **Debug** submenu provides granular toggles for diagno
 
 In **Actions → Build Firmware → Run workflow**, select the `dev` branch and enable **hhkb_scan_diagnostics**. This builds only HHKB variants with `HHKB_SCAN_DIAGNOSTICS=1`; artifact names end in `scan-debug`. Classic artifacts contain ready HFB containers. Hybrid artifacts contain STM32 binaries for local patching with the included HTML tool. Ordinary builds keep detailed scan diagnostics disabled.
 
+For a local Hybrid JIS timing probe, build with `./build_all.sh -b hhkb --mcu stm32l072 -d HHKB_HYBRID,HHKB_JIS,HHKB_SCAN_DIAGNOSTICS=1,HHKB_SCAN_PHASE_PROFILE=1 -c`. With Polling Rate Diagnostics enabled, `[SCAN_PHASE]` reports the latest USB sample at R2 C0 (R1 C0 is unpopulated on JIS). The phase sample is snapshotted with the scan diagnostics and printed after the console queue drains, so both lines fit without enlarging the buffer. Divide `process_ticks` and `adc_ticks` by `ticks_per_us` to get microseconds. The former includes elapsed time since discharge began, before the deliberate wait. Subtract the 2 µs discharge budget to estimate any overrun. The latter covers the ADC start write through the completed read. The probe adds timer reads and samples one position, so compare overall throughput using regular builds.
+
 After flashing, enable HID Console and **Debug → Polling Rate Diagnostics** in VIA. At 1000 Hz, watch `[SCAN]`:
 
 - `raw` / `max`: current and maximum duration of acquisition plus key processing.
@@ -243,7 +245,7 @@ After flashing, enable HID Console and **Debug → Polling Rate Diagnostics** in
 - `miss`: timer deadlines missed since the previous diagnostic report; it should remain zero in steady operation.
 - `q_full`: failed matrix-event queue submissions.
 
-Compare ANSI/JIS at the same settings: RT off/on, curve off/on, simultaneous key presses, and EC Matrix Diagnostics off/on. First calibrate, finish calibration, then leave settings unchanged for a few seconds before recording results. Threshold-cache rebuilding after calibration/settings/curve changes is one-time work and can produce a transient timing spike. USB polling remains up to 1000 Hz; battery scanning retains its stock-style interval.
+Compare ANSI/JIS at the same settings: RT off/on, curve off/on, simultaneous key presses, and Analog Matrix Diagnostics off/on. First calibrate, finish calibration, then leave settings unchanged for a few seconds before recording results. Threshold-cache rebuilding after calibration/settings/curve changes is one-time work and can produce a transient timing spike. USB polling remains up to 1000 Hz; battery scanning retains its stock-style interval.
 
 The scanner caches exact raw ADC press/release thresholds in classic mode, computes normalized travel once in RT mode, and reuses it for debug output. Previous-key processing overlaps C57 discharge with interrupts enabled. Discharge/stabilization minimum delays are unchanged, and the final key is processed in the same pass. This pipeline still needs waveform and timing verification on physical JIS hardware; compilation alone does not establish 1000 Hz headroom.
 
@@ -345,8 +347,6 @@ Assign these after loading [via.json](../../via.json) in VIA:
 - **BT Next** (`0x7E0F`): select the next Bluetooth profile.
 - **BT / USB** (`0x7E10`): switch between the last Bluetooth profile and USB.
 
-**System 1** and **System 2** (`0x7E00`, `0x7E01`) are also present on Classic: they choose layer pairs, not Bluetooth profiles.
-
 ### VIA settings unique to Hybrid
 
 In the [VIA web app](https://www.usevia.app/), open **Settings → Show Design tab → Design → Load Draft Definition** and choose [via.json](../../via.json). The **HHKB Settings → Bluetooth** submenu appears only in a Hybrid build. Vial supports keymap editing but cannot display custom controls.
@@ -386,7 +386,7 @@ PB9, PB8, and PB7 provide the 0%, 5%, and 15% battery thresholds. DMK samples th
 1. Navigate to the **Configure** tab.
 2. Open **HHKB Settings** → **Debug** submenu.
 3. Toggle the desired logging flags:
-   - **EC Matrix Diagnostics** — prints state transition events (press/release) with matrix coordinates `(col, row)`, raw ADC count (`raw`), normalized value (`norm` from 0 to 1000 permille), and current key status.
+   - **Analog Matrix Diagnostics** — prints state transition events (press/release) with matrix coordinates `(col, row)`, raw ADC count (`raw`), normalized value (`norm` from 0 to 1000 permille), and current key status.
    - **Calibration Diagnostics** — real-time progress bar and calibration stream: baseline capture, peak registration per key (`[CAL] Key C3 R2 peak updated: 2650 -> 2890`), completion percentage `[====>    ] X% (N/60)` for ANSI or `(N/69)` for JIS, and save readiness notifications.
 
      > [!NOTE]
@@ -433,25 +433,25 @@ The fragmented physical ranges are `0x08080480–0x080804FF`, `0x08080524–0x08
 
 #### EEPROM Map (6,144 bytes, `0x08080000–0x080817FF`)
 
-| Range | Size | Stock (PFU: Classic ANSI, Hybrid ANSI/JIS) | DMK Status |
-| :--- | :--- | :--- | :--- |
-| `0x08080000–0x080802FF` | 768 B | Keymaps (6 × 128 B layers): Classic (ANSI) & Hybrid ANSI use `60 B` (`+0x01..0x3C`); Hybrid JIS uses `69 B` (`+0x01..0x45`) | Used by stock (58–59 B layer tails unused) |
-| `0x08080300–0x0808034F` | 80 B | Factory identity (model, rev, serial, initial FW/BL) | Used by stock (do not touch) |
-| `0x08080350–0x0808044F` | 256 B | Update/keymap log (Classic up to `0x0372`, Hybrid ANSI up to `0x0444`, Hybrid JIS up to `0x0445`) | Used by stock (grows on PFU tool updates) |
-| `0x08080450–0x080804FF` | 176 B | Empty (`0x00`) | **Free on all versions** (`0x0480–0x04FF` used by DMK, 128 B) |
-| `0x08080500–0x08080523` | 36 B | System flags (Classic: `0x050C`; Hybrid ANSI: `0x0508–0x0521`; Hybrid JIS: `0x0500–0x0521`) | Used by stock |
-| `0x08080524–0x080805FF` | 220 B | Empty (`0x00`) | **Free on all versions** (used by DMK) |
-| `0x08080600–0x08080FFF` | 2560 B | Empty (`0x00`) | **Free on all versions** (`0x0600–0x06FF` and `0x0D00–0x0FFF` used by DMK) |
-| `0x08081000–0x08081200` | 513 B | Factory EC sensor tables (`128 × uint16_t`) | Used by stock (do not touch) |
-| `0x08081201–0x0808130F` | 271 B | Empty (`0x00`) | **Free on all versions** (unused reserve) |
-| `0x08081310–0x0808133F` | 48 B | `0xAAAA` marker and current BL/App versions | Used by stock (updated on flash) |
-| `0x08081340–0x080813FF` | 192 B | Empty (`0x00`) | **Free on all versions** (`0x1370–0x13FF` used by DMK, 144 B) |
-| `0x08081400–0x080817FF` | 1024 B | Empty (`0x00`) | **Free on all versions** (`0x1700–0x17FF` used by DMK, 256 B) |
+| Range                   | Size   | Stock (PFU: Classic ANSI, Hybrid ANSI/JIS)                                                                                  | DMK Status                                                                 |
+| :---------------------- | :----- | :-------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------- |
+| `0x08080000–0x080802FF` | 768 B  | Keymaps (6 × 128 B layers): Classic (ANSI) & Hybrid ANSI use `60 B` (`+0x01..0x3C`); Hybrid JIS uses `69 B` (`+0x01..0x45`) | Used by stock (58–59 B layer tails unused)                                 |
+| `0x08080300–0x0808034F` | 80 B   | Factory identity (model, rev, serial, initial FW/BL)                                                                        | Used by stock (do not touch)                                               |
+| `0x08080350–0x0808044F` | 256 B  | Update/keymap log (Classic up to `0x0372`, Hybrid ANSI up to `0x0444`, Hybrid JIS up to `0x0445`)                           | Used by stock (grows on PFU tool updates)                                  |
+| `0x08080450–0x080804FF` | 176 B  | Empty (`0x00`)                                                                                                              | **Free on all versions** (`0x0480–0x04FF` used by DMK, 128 B)              |
+| `0x08080500–0x08080523` | 36 B   | System flags (Classic: `0x050C`; Hybrid ANSI: `0x0508–0x0521`; Hybrid JIS: `0x0500–0x0521`)                                 | Used by stock                                                              |
+| `0x08080524–0x080805FF` | 220 B  | Empty (`0x00`)                                                                                                              | **Free on all versions** (used by DMK)                                     |
+| `0x08080600–0x08080FFF` | 2560 B | Empty (`0x00`)                                                                                                              | **Free on all versions** (`0x0600–0x06FF` and `0x0D00–0x0FFF` used by DMK) |
+| `0x08081000–0x08081200` | 513 B  | Factory EC sensor tables (`128 × uint16_t`)                                                                                 | Used by stock (do not touch)                                               |
+| `0x08081201–0x0808130F` | 271 B  | Empty (`0x00`)                                                                                                              | **Free on all versions** (unused reserve)                                  |
+| `0x08081310–0x0808133F` | 48 B   | `0xAAAA` marker and current BL/App versions                                                                                 | Used by stock (updated on flash)                                           |
+| `0x08081340–0x080813FF` | 192 B  | Empty (`0x00`)                                                                                                              | **Free on all versions** (`0x1370–0x13FF` used by DMK, 144 B)              |
+| `0x08081400–0x080817FF` | 1024 B | Empty (`0x00`)                                                                                                              | **Free on all versions** (`0x1700–0x17FF` used by DMK, 256 B)              |
 
 In total, **~4,447 bytes** of contiguous blocks are free from stock across all three versions (plus ~353 bytes in the 6 keymap layer tails); the current DMK layout uses **1,772 bytes** entirely within these free regions.
 
-On first startup, compatible legacy DMK records are imported automatically (ANSI DMK1/DMK2 or JIS DMK2, plus compatible settings). When necessary, the newest legacy DMK2 snapshot is first copied and committed into its first legacy slot. Only after the new compact snapshot commits are owned legacy bytes in PFU table regions cleared. Power cuts during migration are recoverable. This does not reconstruct PFU bytes overwritten by older DMK firmware: restoring stock may still require the same-board backup or resetting the stock keymap in HHKB Keymap Tool. Older DMK builds cannot read the compressed format.
+Legacy DMK1/DMK2 keymaps and old standalone calibration/settings records are not imported. Upgrading from that format requires an explicit DMK EEPROM wipe and reconfiguration/recalibration. Until wiped, old occupied regions block new writes. Use Debug → Erase DMK EEPROM and restart, or SW5+SW6 recovery; the latter also disables Bank 2. Valid compact snapshots remain readable. Legacy recognition remains only for ownership-checked cleanup, not migration. Factory data is never treated as free merely because no compact header exists. This does not reconstruct PFU bytes overwritten by old firmware; stock restoration may require a same-board backup or HHKB Keymap Tool.
 
-Normal Bank 1 firmware updates should preserve the new storage because it avoids the known update metadata and stock keymap regions. This layout is a development implementation based on the available EEPROM map and Classic backup; it still needs a complete Hybrid/JIS EEPROM backup and hardware verification. Keep a [same-board EEPROM backup](backup-restore.md) before migration, and verify Settings EEPROM after updating.
+Normal Bank 1 firmware updates should preserve the new storage because it avoids the known update metadata and stock keymap regions. This layout is a development implementation based on the available EEPROM map and Classic backup; it still needs a complete Hybrid/JIS EEPROM backup and hardware verification. Keep a [same-board EEPROM backup](backup-restore.md) before wiping old DMK settings, and verify Settings EEPROM after updating.
 
-EC Matrix Diagnostics samples telemetry at most once every 20 ms (50 Hz). Every matrix scan still processes every populated key. Rapid Trigger uses a cached raw reset threshold and combines normalization with state updates outside the reset zone. Inside that zone the inactive anchor is stored as zero until actuation arms the key again. Debug samples retain the exact normalized travel.
+Analog Matrix Diagnostics samples telemetry at most once every 20 ms (50 Hz). Every matrix scan still processes every populated key. Rapid Trigger uses a cached raw reset threshold and combines normalization with state updates outside the reset zone. Inside that zone the inactive anchor is stored as zero until actuation arms the key again. Debug samples retain the exact normalized travel.

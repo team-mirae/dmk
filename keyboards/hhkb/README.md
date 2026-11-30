@@ -27,9 +27,9 @@ See the detailed [Supported Models Guide](docs/en/models.md) for part numbers, c
 - Adjustable actuation point and classic release hysteresis.
 - Rapid Trigger, including independent press and release sensitivity.
 - Optional hardware ADC oversampling to reduce measurement noise.
-- Two configurable LEDs; [VIA](https://www.usevia.app/) assigns Off, Debug heartbeat, Caps Lock, Fn layer, or System 2 to PA8 and PA9.
+- Two configurable LEDs; [VIA](https://www.usevia.app/) assigns Off, Debug heartbeat, Caps Lock, Fn layer, or DF(2) to PA8 and PA9.
 - Mod-Tap and Layer-Tap, with configurable tapping term, permissive hold, tap preference, and quick tap.
-- Two base/Fn layer pairs, selectable with the System 1 and System 2 keycodes in VIA.
+- Two base/Fn layer pairs, selectable with the DF(0) and DF(2) keycodes in VIA.
 
 Hybrid Bluetooth also supports all 32 consumer usages in the factory Nordic report map, including volume, playback, brightness and browser controls. See [Bluetooth media support and limits](docs/en/via-debug.md#media-keys-over-bluetooth).
 
@@ -58,15 +58,15 @@ On USB power, the matrix scan rate remains configurable in [VIA](https://www.use
 
 Bluetooth, 3.0 V, measured on one keyboard. DMK aims to match stock battery consumption. The stock firmware powers off rather than providing DMK's optional matrix-wake sleep.
 
-| Mode                           | Stock   | DMK     |
-| ------------------------------ | ------- | ------- |
-| OFF                            | 0.21 mA | 0.21 mA |
-| Sleep with matrix wake at 1 Hz | —       | 1.44 mA |
-| Sleep with matrix wake at 10 Hz | — | 1.68 mA |
-| Idle                           | 3.28 mA | 3.0 mA  |
-| Typing                         | 3.55 mA | 3.8 mA  |
-| Typing on Fn layer, LED off    | 3.4 mA  | 3.5 mA  |
-| Typing on Fn layer, LED on     | —       | 5.8 mA  |
+| Mode                            | Stock   | DMK     |
+| ------------------------------- | ------- | ------- |
+| OFF                             | 0.21 mA | 0.21 mA |
+| Sleep with matrix wake at 1 Hz  | —       | 1.44 mA |
+| Sleep with matrix wake at 10 Hz | —       | 1.68 mA |
+| Idle                            | 3.28 mA | 3.0 mA  |
+| Typing                          | 3.55 mA | 3.8 mA  |
+| Typing on Fn layer, LED off     | 3.4 mA  | 3.5 mA  |
+| Typing on Fn layer, LED on      | —       | 5.8 mA  |
 
 Stock has no Fn-layer LED indication: its 3.4 mA measurement belongs in the LED-off row. The extra DMK Fn-layer current with the LED on was confirmed to come from that indicator. The tester measured 1.68 mA at 10 Hz and confirmed reconnection on the first key press.
 

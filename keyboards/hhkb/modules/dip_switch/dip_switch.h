@@ -1,8 +1,8 @@
 #ifndef DIP_SWITCH_H
 #define DIP_SWITCH_H
 
-#include <stdint.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,7 +11,7 @@ extern "C" {
 #define DIP_SWITCH_COUNT 6
 
 typedef enum {
-    DIP_SW1 = 0, // Mode select bit 0 (HHK / Win / Mac)
+    DIP_SW1 = 0, // Paranoid mode: ON disables VIA/Console/PFU USB interfaces at boot
     DIP_SW2 = 1, // Mode select bit 1
     DIP_SW3 = 2, // Delete vs Backspace
     DIP_SW4 = 3, // Left ◇ (Gui) vs Fn
@@ -26,8 +26,8 @@ typedef enum {
  * - HHKB_BANK2_VECTOR_PAGE_ADDR (0x08010000): First 128-byte page of Bank 2 flash (vector table).
  */
 #define HHKB_EEPROM_BANK2_STATUS_ADDR 0x08080348
-#define HHKB_EEPROM_BANK2_CRC_ADDR    0x08080370
-#define HHKB_BANK2_VECTOR_PAGE_ADDR   0x08010000
+#define HHKB_EEPROM_BANK2_CRC_ADDR 0x08080370
+#define HHKB_BANK2_VECTOR_PAGE_ADDR 0x08010000
 
 /**
  * @brief Early check executed before full DMK init.

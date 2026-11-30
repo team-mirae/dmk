@@ -95,8 +95,15 @@
 #define configIDLE_SHOULD_YIELD 1
 
 /* Synchronization Related */
+// The stock L072 builds have no mutex users. Driver builds and external modules
+// can opt in through a target-wide definition so FreeRTOS and callers agree.
+#if defined(MCU_stm32l072) && !defined(DMK_FREERTOS_MUTEXES)
+#define configUSE_MUTEXES 0
+#define configUSE_RECURSIVE_MUTEXES 0
+#else
 #define configUSE_MUTEXES 1
 #define configUSE_RECURSIVE_MUTEXES 1
+#endif
 #define configUSE_APPLICATION_TASK_TAG 0
 #define configUSE_COUNTING_SEMAPHORES 0
 #define configQUEUE_REGISTRY_SIZE 8

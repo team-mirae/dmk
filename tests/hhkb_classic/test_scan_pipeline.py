@@ -12,7 +12,8 @@ class ScanPipelineTest(unittest.TestCase):
         pending_type = source[source.index('typedef struct {'):source.index('// Normalize once')]
         processing = function(source, 'void scan_prepare_pending(') + '\n' + function(source, 'bool scan_process_pending(')
         reporting = function(source, 'void scan_report_pending(')
-        scanner = function(source, 'bool hhkb_matrix_scan_raw(')
+        scanner = function(source, 'void publish_scan_snapshot(') + '\n' + function(source, 'bool hhkb_matrix_scan_raw(').replace(
+            ' __attribute__((section(".RamFunc.scan_tables")))', '')
         harness = r'''
 #include <assert.h>
 #include <stdbool.h>
@@ -20,6 +21,7 @@ class ScanPipelineTest(unittest.TestCase):
 #include <string.h>
 #include <stdio.h>
 #include "rapid_trigger.h"
+#include "analog_snapshot.h"
 #define MATRIX_COLS 15
 #ifdef HHKB_JIS
 #define MATRIX_ROWS 5
@@ -36,12 +38,16 @@ class ScanPipelineTest(unittest.TestCase):
 #define ADC_CFGR1_AUTOFF 1
 #define DEBUG_FLAG_TOPRE 1
 #define __builtin_expect(x,y) (x)
+volatile uint8_t analog_snapshot_state;
+uint8_t analog_snapshot_data[MATRIX_ROWS * MATRIX_COLS];
 typedef uint16_t matrix_row_t;
 static struct {uint32_t BSRR,BRR;} b,c,d;
 #define GPIOB (&b)
 #define GPIOC (&c)
 #define GPIOD (&d)
-static struct {uint32_t CFGR1;} adc;
+#define ADC_CR_ADSTART 1u
+#define ADC_ISR_EOC 1u
+static struct {uint32_t CFGR1, CR, ISR;} adc;
 #define ADC1 (&adc)
 static struct {uint32_t APB1ENR;} rcc={1};
 #define RCC (&rcc)
@@ -50,6 +56,7 @@ static struct {uint32_t APB1ENR;} rcc={1};
 #define configASSERT(x) assert(x)
 static struct {uint16_t CNT;uint32_t CR1;} timer={.CR1=1};
 #define TIM2 (&timer)
+volatile uint32_t hhkb_scan_phase_sample;
 static rt_key_t s_rt_keys[MATRIX_COLS][MATRIX_ROWS];
 static rt_key_t reference[MATRIX_COLS][MATRIX_ROWS];
 static hhkb_scan_cache_t s_scan_cache;
@@ -85,19 +92,29 @@ static bool hhkb_get_debug_flag(unsigned f){assert(f==1);return debug;}
 static unsigned __get_PRIMASK(void){return primask;}
 static void __disable_irq(void){primask=1;}
 static void __set_PRIMASK(unsigned p){primask=p;}
-static void scan_wait_since(unsigned start,unsigned us){(void)start;assert((us==2 || us==4) && !primask && !converting);assert(GPIOC->BSRR==(1u<<8));++timer.CNT;}
-static void scan_delay_us(unsigned us){assert(primask && (us==2 || us==3 || us==25));++timer.CNT;}
-static bool adc_start_sample(void){
+static void scan_wait_since(unsigned start,unsigned us){
+ (void)start;
+ if(primask) {
+   assert(us==((adc.CFGR1 & ADC_CFGR1_AUTOFF) ? 25 : 2));
+   assert(!converting && !(adc.CR & ADC_CR_ADSTART));
+ } else {
+   assert(us==((adc.CFGR1 & ADC_CFGR1_AUTOFF) ? 4 : 2) && !converting);
+   assert(GPIOC->BSRR==(1u<<8));
+ }
+ ++timer.CNT;
+}
+static __attribute__((unused)) void scan_delay_us(unsigned us){assert(primask && (us==2 || us==3 || us==25));++timer.CNT;}
+static bool adc_prepare_sample(void){
  assert(primask && !converting);assert(starts<KEYS);
  static const unsigned bits[MATRIX_ROWS]=HHKB_ROW_BITS;
  assert(GPIOB->BRR==bits[rows[starts]]);
- next_index=starts++;converting=next_index!=fault;
- return converting;
+ next_index=starts++;
+ return next_index!=fault;
 }
 static uint16_t adc_finish_sample(void){
- assert(converting);assert(primask==!(adc.CFGR1 & ADC_CFGR1_AUTOFF));
+ assert(adc.CR & ADC_CR_ADSTART);assert(adc.ISR==ADC_ISR_EOC);assert(primask==!(adc.CFGR1 & ADC_CFGR1_AUTOFF));
  if(next_index){unsigned col=columns[next_index-1],row=rows[next_index-1];assert(s_rt_keys[col][row].down==reference[col][row].down);}
- converting=false;++finishes;return raw[next_index];
+ adc.CR &= ~ADC_CR_ADSTART;++finishes;timer.CNT+=3;return raw[next_index];
 }
 static void hhkb_cal_accumulate_baseline(unsigned col,unsigned row,unsigned val){
  assert(!primask && !converting && GPIOC->BRR==(1u<<7));assert(finishes==KEYS-(fault<KEYS));while(reported_index==fault)++reported_index;assert(col==columns[reported_index] && row==rows[reported_index]);
@@ -159,6 +176,9 @@ int main(void){
   starts=finishes=reports=captures=peaks=0;reported_index=debug_index=0;
   unsigned before_restart=restarts,before_decrement=decrements;
   assert(hhkb_matrix_scan_raw(matrix)==changed);
+#if defined(HHKB_SCAN_PHASE_PROFILE) && HHKB_SCAN_PHASE_PROFILE
+  if(pass==0)assert(hhkb_scan_phase_sample==3); // Populated probe slot on both layouts.
+#endif
   assert(starts==KEYS && finishes==KEYS-(fault<KEYS));
   assert(reports==(debug?KEYS-(fault<KEYS):0));
   assert(captures==(capture?KEYS-(fault<KEYS):0));assert(peaks==(calibrating && !capture?KEYS-(fault<KEYS):0));
@@ -169,18 +189,28 @@ int main(void){
   // A second full acquisition at the same tick keeps key processing live
   // while the 20-ms telemetry gate suppresses all per-key debug callbacks.
   starts=finishes=reports=captures=peaks=0;reported_index=debug_index=0;
+  analog_snapshot_state = ANALOG_SNAPSHOT_REQUESTED;
   assert(!hhkb_matrix_scan_raw(matrix));
   assert(starts==KEYS && reports==0);
+  assert(analog_snapshot_state == ANALOG_SNAPSHOT_READY);
+  for(unsigned i=0;i<KEYS;++i){
+   unsigned col=columns[i],row=rows[i];
+   uint8_t value=analog_snapshot_data[row*MATRIX_COLS+col];
+   assert(((value & 0x80)!=0) == ((matrix[row] & (1u<<col))!=0));
+   assert((value & 0x7f)<=100);
+  }
+  assert(!analog_snapshot_begin()); // A read-only snapshot never schedules another scan.
  }
  printf("%u-key pipeline passed order, same-frame flush, RT, calibration, debug and timeout checks\n",KEYS);
 }
 '''
         with tempfile.TemporaryDirectory() as tmp:
             src=Path(tmp)/'pipeline.c';src.write_text(harness)
-            for jis in (False,True):
+            for jis, profile in ((False,False),(True,False),(False,True),(True,True)):
                 out=Path(tmp)/('jis' if jis else 'ansi')
                 args=['clang','-std=c11','-Wall','-Wextra','-Werror','-O2']
                 if jis:args+=['-DHHKB_JIS']
+                if profile:args+=['-DHHKB_SCAN_PHASE_PROFILE=1']
                 args+=['-I',str(ROOT/'keyboards/hhkb/modules/ec'),'-I',str(ROOT/'dmk_core/include'),
                        str(ROOT/'keyboards/hhkb/modules/ec/rapid_trigger.c'),str(src),'-o',str(out)]
                 subprocess.run(args,check=True)

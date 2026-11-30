@@ -142,6 +142,14 @@ clang -Wall -Wextra -I "${SCRIPT_DIR}/tests/mocks" -I "${SCRIPT_DIR}/dmk_core/in
 "${SCRIPT_DIR}/tests/test_features"
 rm -f "${SCRIPT_DIR}/tests/test_features"
 
+clang -Wall -Wextra -DVIAL -DMCU_stm32l072 -DconfigTICK_RATE_HZ=1000 \
+    -I "${SCRIPT_DIR}/tests/mocks" -I "${SCRIPT_DIR}/dmk_core/include" \
+    -I "${SCRIPT_DIR}/dmk_core/config" -I "${SCRIPT_DIR}/dmk_core/drivers" -I "${SCRIPT_DIR}/dmk_core/features" \
+    "${SCRIPT_DIR}/tests/test_combos.c" "${SCRIPT_DIR}/dmk_core/features/combos.c" \
+    -o "${SCRIPT_DIR}/tests/test_combos"
+"${SCRIPT_DIR}/tests/test_combos"
+rm -f "${SCRIPT_DIR}/tests/test_combos"
+
 clang -Wall -Wextra -Wno-unused-variable -DVIAL -DHHKB_GRAVE_ESCAPE=1 -DMCU_stm32l072 -DconfigTICK_RATE_HZ=1000 \
     -I "${SCRIPT_DIR}/keyboards/hhkb" -I "${SCRIPT_DIR}/platforms/stm32l072" \
     -I "${SCRIPT_DIR}/tests/mocks" -I "${SCRIPT_DIR}/dmk_core/include" \
@@ -193,10 +201,10 @@ else
     echo "HHKB Classic sources absent; skipping HHKB firmware tests."
 fi
 
-if [[ -f "${SCRIPT_DIR}/keyboards/le_capybara/modules/ec/cal_request.h" ]]; then
+if [[ -f "${SCRIPT_DIR}/keyboards/hhkb/modules/ec/cal_request.h" ]]; then
     # le_capybara cross-task calibration request slot
     CAPYBARA_TEST_DIR="${SCRIPT_DIR}/tests/le_capybara"
-    clang -std=c11 -Wall -Wextra -Werror -I "${SCRIPT_DIR}/keyboards/le_capybara/modules/ec" \
+    clang -std=c11 -Wall -Wextra -Werror -I "${SCRIPT_DIR}/keyboards/hhkb/modules/ec" \
         "${CAPYBARA_TEST_DIR}/test_cal_request.c" -o "${CAPYBARA_TEST_DIR}/test_cal_request"
     "${CAPYBARA_TEST_DIR}/test_cal_request"
     rm -f "${CAPYBARA_TEST_DIR}/test_cal_request"

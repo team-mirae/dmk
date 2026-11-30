@@ -28,12 +28,13 @@ void oneshot_init(void) {
 bool oneshot_should_consume(uint32_t key) {
 #ifdef HHKB_GRAVE_ESCAPE
     // The HHKB module sends lazy mods and consumes them after releasing output.
-    if (key == 0x7c16u) return false;
+    if (key == 0x7c16u)
+        return false;
 #endif
     if (key == 0 || (key >= L_0 && key <= L_15) || (key >= 0xE0 && key <= 0xE7))
         return false;
     uint32_t pfx = key & 0xFF000000;
-    if (pfx == DMK_MO || pfx == DMK_TG || pfx == DMK_OS || DMK_IS_HT(key))
+    if (pfx == DMK_MO || pfx == DMK_TG || pfx == DMK_TO || pfx == DMK_DF || pfx == DMK_OS || DMK_IS_HT(key))
         return false;
     return !(key == K_LYRUP || key == K_LYRDWN || key == K_NULL);
 }
@@ -102,9 +103,6 @@ bool oneshot_has_active(void) {
 }
 
 TickType_t oneshot_check_timeouts(TickType_t now) {
-    if (!oneshot_has_active()) {
-        return portMAX_DELAY;
-    }
     TickType_t min_remaining = portMAX_DELAY;
     const TickType_t timeout_ticks = pdMS_TO_TICKS(ONESHOT_TIMEOUT);
 

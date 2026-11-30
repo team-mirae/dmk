@@ -30,13 +30,13 @@ SOF synchronization is enabled by default through `HHKB_SOF_LOCK=1`. Use the ses
 
 On November 25, 2026, the user tested HHKB Classic ANSI on Linux/Chromium with debug firmware `6af27377` from [Actions #45550849676](https://github.com/aroum/dmk/actions/runs/45550849676). That firmware allowed switching SOF through VIA. The user waited 10 seconds before each recording, then pressed keys. Logs `hid-console-2026-11-25T06-49-12.743Z.txt` and `hid-console-2026-11-25T06-49-44.669Z.txt` correspond to SOF On and Off. The logs do not record the remaining settings or USB topology.
 
-| HID Console metric | SOF On | SOF Off |
-| --- | --- | --- |
-| Nonzero per-interval `age_avg` | 948–984 µs, usually 948–949 | 988–1217 µs |
-| Typical per-interval `age_max` | 950–952 µs | 2265–2347 µs |
-| Largest recorded `age_max` | 2942 µs | 2906 µs |
-| Diagnostic phase error `err` | −5…+3 µs | lock disabled |
-| New drops/resynchronizations | 0 / 0 | 0 / 0 |
+| HID Console metric             | SOF On                      | SOF Off       |
+| ------------------------------ | --------------------------- | ------------- |
+| Nonzero per-interval `age_avg` | 948–984 µs, usually 948–949 | 988–1217 µs   |
+| Typical per-interval `age_max` | 950–952 µs                  | 2265–2347 µs  |
+| Largest recorded `age_max`     | 2942 µs                     | 2906 µs       |
+| Diagnostic phase error `err`   | −5…+3 µs                    | lock disabled |
+| New drops/resynchronizations   | 0 / 0                       | 0 / 0         |
 
 `age` starts at the timer compare associated with a scan that publishes key changes and ends at the keyboard USB report completion callback. Reading the diagnostics resets `age_avg` and `age_max` for the next interval. Zero values indicate no completed measurements in that interval. These values include scanning, processing and USB delivery up to the callback. Physical key movement to application latency requires a separate measurement. `err` estimates the controller's phase correction. The cumulative `drop=97` and `resync=1` values predate both recordings and do not increase during them; the queue stays at `q=0`.
 
@@ -55,7 +55,7 @@ At 1000 Hz the SOF controller estimates scan-and-publication time, adds `HHKB_SO
 - **Columns:** Two 74HC4051 analog multiplexers. `PC6` selects U1 (columns 0–7), `PB15` selects U2 (columns 8–14); `PB12`, `PB13`, `PB14` drive channel addresses.
 - **Analog frontend:** `PC14` sensor power, `PC7` op-amp enable, `PC8` C57 capacitor discharge, `PA1` ADC input (`ADC_IN1`).
 - **DIP switches:** `PA3`–`PA7` and `PC4`, active low.
-- **LEDs:** `PA8` and `PA9` (Classic and Hybrid). [VIA](https://www.usevia.app/) assigns Off, Debug heartbeat, Caps Lock, Fn layer, or System 2 independently; by default PA8 indicates Caps Lock, PA9 indicates Fn layer.
+- **LEDs:** `PA8` and `PA9` (Classic and Hybrid). [VIA](https://www.usevia.app/) assigns Off, Debug heartbeat, Caps Lock, Fn layer, or DF(2) independently; by default PA8 indicates Caps Lock, PA9 indicates Fn layer.
 
 ## Factory Data and Calibration
 
@@ -63,7 +63,7 @@ Factory classic-mode thresholds are read from the keyboard's EEPROM at startup. 
 
 ## DIP Switches
 
-SW1–SW5 are read by firmware but have no hardcoded actions in DMK. SW6 triggers recovery into Bank 1. To select base/Fn layer pairs, use VIA System 1 and System 2 keycodes. Fn + Tab toggles Caps Lock.
+SW1–SW5 are read by firmware but have no hardcoded actions in DMK. SW6 triggers recovery into Bank 1. To select base/Fn layer pairs, use VIA DF(0) and DF(2) keycodes. Fn + Tab toggles Caps Lock.
 
 ## Hybrid Only: Transport, Profiles, and Power
 
@@ -163,7 +163,6 @@ The SPI protocol handling is adapted from the MIT reference with its attribution
 PD2 is observed HIGH after GPIO initialization and LOW after peripheral setup in the supplied stock analysis, including reset-based boots. DMK experiments indicate that HIGH stops the stock Nordic, but the dump alone does not establish whether this pin controls reset or power. A Nordic restart after a pulse is an inference, not a verified pin function.
 
 DMK reproduces this PD2 sequence for Hybrid: after the early SW6 check, Bank 2 enables the GPIOD clock, preloads HIGH and selects push-pull output without pull resistors. PD2 stays HIGH through platform and peripheral initialization, then goes LOW after the SPI slave and its IRQ are ready. Each matrix scan reasserts PC14 HIGH and PD2 LOW. Sleep and OFF do not raise PD2, and ordinary OFF resumes without a new startup pulse. Reset-based boots execute the startup sequence again. No fixed pulse duration is assumed; the HIGH interval follows initialization time and needs measurement on hardware. Classic builds do not execute this PD2 sequence; Bank 1 is not modified.
-
 
 ### Scan overruns
 
