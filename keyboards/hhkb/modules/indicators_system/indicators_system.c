@@ -16,6 +16,11 @@
 static const pin_t led_pins[2] = {A8, A9};
 static bool caps_lock;
 
+#ifdef IKAROSU_PRESENCE
+/* ikarosu: presence chord and ANSI mode drive the LEDs (recovery/keyboard/modules/pfu/ikarosu_presence.c). */
+extern bool ikarosu_led_override(uint8_t index, uint32_t now_ms, bool *on);
+#endif
+
 static bool indicator_inputs_changed(void) {
     static uint16_t previous = UINT16_MAX;
     uint16_t state = (layers_get_state() & 15) | (hhkb_get_led_mode(0) << 4) | (hhkb_get_led_mode(1) << 7) |
@@ -36,6 +41,10 @@ static TickType_t indicator_updated;
 static bool indicator_valid;
 void keyboard_platform_tick(TickType_t now) {
     bool changed = indicator_inputs_changed();
+#ifdef IKAROSU_PRESENCE
+    /* ikarosu: the override's blink and chord feedback aren't among the inputs above: update on every tick. */
+    changed = true;
+#endif
     if (indicator_valid && !changed && (TickType_t)(now - indicator_updated) < keyboard_platform_timeout())
         return;
     indicator_valid = true;
@@ -59,6 +68,11 @@ void keyboard_platform_tick(TickType_t now) {
 #ifdef HHKB_HYBRID
         else if (hhkb_hybrid_led_override(i, now, &on)) {
             // Hybrid status has priority over the configurable default mode.
+        }
+#endif
+#ifdef IKAROSU_PRESENCE
+        else if (ikarosu_led_override(i, (uint32_t)(now * portTICK_PERIOD_MS), &on)) {
+            // ikarosu: below Hybrid status, above the configurable default mode.
         }
 #endif
         else {
