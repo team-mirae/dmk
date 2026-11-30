@@ -32,7 +32,11 @@ extern "C" {
 #else
 #define DMK_USB_EXTRA_HID_COUNT 0
 #endif
-#if defined(DEBUG_CONSOLE_ENABLE) && defined(VIAL)
+#if defined(IKAROSU_USB) && defined(VIAL)
+#define CFG_TUD_HID 4 /* ikarosu main: stock keyboard, Multi-Media, vendor + Vial interfaces */
+#elif defined(IKAROSU_USB)
+#define CFG_TUD_HID 3 /* ikarosu: stock keyboard, Multi-Media and vendor interfaces */
+#elif defined(DEBUG_CONSOLE_ENABLE) && defined(VIAL)
 #define CFG_TUD_HID (3 + DMK_USB_EXTRA_HID_COUNT)
 #elif defined(VIAL)
 #define CFG_TUD_HID (2 + DMK_USB_EXTRA_HID_COUNT)

@@ -113,8 +113,15 @@ static void usb_keyboard_flush(void) {
                 report.keyboard.Keycodes[i] = 0;
     }
 #endif
+#ifdef IKAROSU_USB
+    extern bool ikarosu_usb_send_keyboard(const USB_HID_KeyboardReport_TypeDef *report);
+    extern bool ikarosu_usb_send_consumer(uint16_t usage);
+    bool sent = report.report_id == 1 ? ikarosu_usb_send_keyboard(&report.keyboard)
+                                      : ikarosu_usb_send_consumer(report.consumer);
+#else
     bool sent = report.report_id == 1 ? tud_hid_keyboard_report(1, report.keyboard.Modifier, report.keyboard.Keycodes)
                                       : tud_hid_report(2, &report.consumer, sizeof(report.consumer));
+#endif
 #ifdef HHKB_USB_REPORT_DIAGNOSTICS
     if (sent)
         ++s_report_diag.submitted;
@@ -259,6 +266,10 @@ static void usb_device_task(void *param) {
             no_host_suspended = false;
         }
         usb_keyboard_flush();
+#ifdef IKAROSU_USB
+        extern void ikarosu_usb_task(void);
+        ikarosu_usb_task();
+#endif
 #if defined(MIDI_USB) && !defined(MCU_milandr)
         extern void tud_midi_rx_cb(uint8_t itf);
         while (tud_midi_available()) {

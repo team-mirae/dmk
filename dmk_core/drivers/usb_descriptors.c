@@ -1,4 +1,6 @@
+/* ikarosu: the recovery image supplies its own USB identity and HID callbacks. */
 #include "config.h"
+#ifndef IKAROSU_USB
 #include "dmk_fmt.h"
 #include "led.h"
 #include "tusb.h"
@@ -863,3 +865,4 @@ void debug_console_flush(void) {
     }
 #endif
 }
+#endif /* IKAROSU_USB */
